@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VIPISMOD-CLUOD — Cloud Phone & Gemini AI</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #131a2b;
+      --panel-2: #1a243b;
+      --text: #eef2ff;
+      --muted: #9aa7c7;
+      --accent: #4f8cff;
+      --accent-2: #8b5cf6;
+      --border: rgba(255,255,255,0.12);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .app { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input, button, select {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--panel-2);
+    }
+    input { flex: 1; min-width: 180px; }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none;
+    }
+    .stage-wrap {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #06080f;
+      min-height: 420px;
+    }
+    .stage-wrap:fullscreen, .stage-wrap.pseudo-fs {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      border-radius: 0;
+      min-height: 100vh;
+    }
+    iframe.cloud-frame {
+      width: 100%;
+      height: 460px;
+      border: 0;
+      display: block;
+      background: #06080f;
+    }
+    .stage-wrap:fullscreen iframe.cloud-frame,
+    .stage-wrap.pseudo-fs iframe.cloud-frame {
+      height: calc(100vh - 56px);
+    }
+    .fs-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(10,14,24,0.92);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .saved-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .saved-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .saved-chip.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .saved-chip button { padding: 2px 6px; font-size: 12px; background: transparent; border: none; }
+
+    /* Gemini AI Chat Dock */
+    .gemini-fab {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 1000;
+      background: linear-gradient(135deg, #3b82f6, #a855f7);
+      border: none;
+      padding: 12px 16px;
+      border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .gemini-panel {
+      position: fixed;
+      right: 16px;
+      bottom: 72px;
+      width: min(380px, calc(100vw - 32px));
+      max-height: 70vh;
+      display: none;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      z-index: 1001;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.55);
+    }
+    .gemini-panel.open { display: flex; }
+    .gemini-head {
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+    }
+    .gemini-msgs {
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .msg { padding: 9px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; max-width: 90%; }
+    .msg.user { align-self: flex-end; background: var(--accent); }
+    .msg.ai { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); }
+    .gemini-foot { padding: 10px; border-top: 1px solid var(--border); display: flex; gap: 6px; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <h2 style="margin:0;">VIPISMOD-CLUOD</h2>
+          <div class="muted">Quản lý máy Cloud Phone, đổi tên máy, lưu máy, tự động mở link &amp; Gemini AI</div>
+        </div>
+        <div class="row">
+          <button id="btnFullscreen" type="button">Toàn màn hình</button>
+          <button id="btnSaveMachine" class="primary" type="button">Lưu máy</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <input id="machineNameInput" type="text" placeholder="Tên máy (vd: vmos1, vmos2, vs1, vs2)" value="vmos1" />
+        <select id="machineTypeSelect">
+          <option value="VMOS">VMOS</option>
+          <option value="VS Phone">VS Phone</option>
+        </select>
+        <button id="btnRenameMachine" type="button">Đổi tên máy</button>
+      </div>
+
+      <div class="row" style="margin-top:8px;">
+        <input id="cloudLinkInput" type="url" placeholder="Dán link Cloud Phone — tự động mở ngay trên web..." />
+        <button id="btnPasteOpen" type="button">Dán &amp; Mở</button>
+      </div>
+
+      <div id="savedMachinesList" class="saved-list"></div>
+    </div>
+
+    <div id="cloudStageWrap" class="stage-wrap">
+      <div class="fs-bar">
+        <span id="stageTitle">Máy: vmos1 (VMOS) — Chưa gắn link</span>
+        <button id="btnExitFs" type="button" style="padding:4px 10px;font-size:12px;">Thu nhỏ</button>
+      </div>
+      <iframe id="cloudIframe" class="cloud-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+    </div>
+  </div>
+
+  <!-- Gemini AI Chat -->
+  <button id="geminiFab" class="gemini-fab" type="button">Gemini AI</button>
+  <div id="geminiPanel" class="gemini-panel" aria-label="Khung chat Gemini AI">
+    <div class="gemini-head">
+      <span>Gemini AI</span>
+      <button id="geminiClose" type="button" style="padding:4px 8px;">✕</button>
+    </div>
+    <div style="padding:8px 10px;border-bottom:1px solid var(--border);display:flex;gap:6px;">
+      <input id="geminiKeyInput" type="password" placeholder="Gemini API Key (tùy chọn)" style="padding:6px 8px;font-size:12px;" />
+    </div>
+    <div id="geminiMsgs" class="gemini-msgs">
+      <div class="msg ai">Xin chào! Hỏi Gemini AI trực tiếp tại đây về Cloud Phone, VMOS/VS Phone hoặc bất kỳ chủ đề nào.</div>
+    </div>
+    <form id="geminiForm" class="gemini-foot">
+      <input id="geminiInput" type="text" placeholder="Hỏi Gemini AI..." required style="padding:8px 10px;" />
+      <button class="primary" type="submit" style="padding:8px 12px;">Gửi</button>
+    </form>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'vipismod_cloud_machines_v1';
+    const GEMINI_KEY_STORAGE = 'vipismod_gemini_api_key';
+
+    let state = loadState();
+    let activeId = state.activeId || (state.machines[0] && state.machines[0].id) || null;
+
+    const elName = document.getElementById('machineNameInput');
+    const elType = document.getElementById('machineTypeSelect');
+    const elLink = document.getElementById('cloudLinkInput');
+    const elList = document.getElementById('savedMachinesList');
+    const elIframe = document.getElementById('cloudIframe');
+    const elTitle = document.getElementById('stageTitle');
+    const elStage = document.getElementById('cloudStageWrap');
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (raw && Array.isArray(raw.machines) && raw.machines.length) return raw;
+      } catch (_) {}
+      const defaults = [
+        { id: 'm1', name: 'vmos1', type: 'VMOS', url: '' },
+        { id: 'm2', name: 'vs1', type: 'VS Phone', url: '' }
+      ];
+      return { machines: defaults, activeId: 'm1' };
+    }
+
+    function saveState() {
+      state.activeId = activeId;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function normalizeUrl(raw) {
+      const trimmed = (raw || '').trim();
+      if (!trimmed) return '';
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return 'https://' + trimmed;
+    }
+
+    function getActiveMachine() {
+      return state.machines.find(m => m.id === activeId) || null;
+    }
+
+    function openUrlOnWeb(url) {
+      const normalized = normalizeUrl(url);
+      if (!normalized) {
+        elIframe.removeAttribute('src');
+        return;
+      }
+      elIframe.src = normalized;
+    }
+
+    function renderMachines() {
+      const current = getActiveMachine();
+      if (current) {
+        elName.value = current.name;
+        elType.value = current.type;
+        elLink.value = current.url || '';
+        elTitle.textContent = `Máy: ${current.name} (${current.type})${current.url ? ' — ' + current.url : ' — Chưa gắn link'}`;
+        openUrlOnWeb(current.url);
+      }
+
+      elList.innerHTML = '';
+      state.machines.forEach(m => {
+        const chip = document.createElement('div');
+        chip.className = 'saved-chip' + (m.id === activeId ? ' active' : '');
+
+        const selectBtn = document.createElement('button');
+        selectBtn.type = 'button';
+        selectBtn.textContent = `${m.name} · ${m.type}`;
+        selectBtn.onclick = () => {
+          activeId = m.id;
+          saveState();
+          renderMachines();
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = '×';
+        delBtn.title = 'Xóa máy';
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          state.machines = state.machines.filter(x => x.id !== m.id);
+          if (activeId === m.id) activeId = state.machines[0]?.id || null;
+          saveState();
+          renderMachines();
+        };
+
+        chip.append(selectBtn, delBtn);
+        elList.appendChild(chip);
+      });
+    }
+
+    // Tự động mở ngay khi dán link vào ô nhập
+    elLink.addEventListener('paste', () => {
+      setTimeout(() => {
+        const url = normalizeUrl(elLink.value);
+        if (!url) return;
+        elLink.value = url;
+        const current = getActiveMachine();
+        if (current) current.url = url;
+        saveState();
+        openUrlOnWeb(url);
+        renderMachines();
+      }, 20);
+    });
+
+    elLink.addEventListener('change', () => {
+      const url = normalizeUrl(elLink.value);
+      elLink.value = url;
+      const current = getActiveMachine();
+      if (current) current.url = url;
+      saveState();
+      openUrlOnWeb(url);
+    });
+
+    document.getElementById('btnPasteOpen').onclick = async () => {
+      try {
+        const clip = await navigator.clipboard.readText();
+        if (clip) elLink.value = clip;
+      } catch (_) {}
+      const url = normalizeUrl(elLink.value);
+      if (!url) return;
+      elLink.value = url;
+      const current = getActiveMachine();
+      if (current) current.url = url;
+      saveState();
+      renderMachines();
+    };
+
+    document.getElementById('btnRenameMachine').onclick = () => {
+      const newName = (elName.value || '').trim();
+      if (!newName) return;
+      const current = getActiveMachine();
+      if (current) {
+        current.name = newName;
+        current.type = elType.value;
+        saveState();
+        renderMachines();
+      }
+    };
+
+    document.getElementById('btnSaveMachine').onclick = () => {
+      const name = (elName.value || '').trim() || `vmos${state.machines.length + 1}`;
+      const type = elType.value;
+      const url = normalizeUrl(elLink.value);
+      const existing = state.machines.find(m => m.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        existing.type = type;
+        existing.url = url;
+        activeId = existing.id;
+      } else {
+        const id = 'm_' + Date.now();
+        state.machines.push({ id, name, type, url });
+        activeId = id;
+      }
+      saveState();
+      renderMachines();
+    };
+
+    // Toàn màn hình Cloud Phone
+    document.getElementById('btnFullscreen').onclick = async () => {
+      try {
+        if (!document.fullscreenElement && elStage.requestFullscreen) {
+          await elStage.requestFullscreen();
+          return;
+        }
+      } catch (_) {}
+      elStage.classList.toggle('pseudo-fs');
+    };
+    document.getElementById('btnExitFs').onclick = async () => {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen().catch(() => {});
+      }
+      elStage.classList.remove('pseudo-fs');
+    };
+
+    // Gemini AI Chat
+    const gFab = document.getElementById('geminiFab');
+    const gPanel = document.getElementById('geminiPanel');
+    const gClose = document.getElementById('geminiClose');
+    const gForm = document.getElementById('geminiForm');
+    const gInput = document.getElementById('geminiInput');
+    const gMsgs = document.getElementById('geminiMsgs');
+    const gKeyInput = document.getElementById('geminiKeyInput');
+
+    gKeyInput.value = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+    gKeyInput.addEventListener('change', () => {
+      localStorage.setItem(GEMINI_KEY_STORAGE, gKeyInput.value.trim());
+    });
+
+    gFab.onclick = () => gPanel.classList.toggle('open');
+    gClose.onclick = () => gPanel.classList.remove('open');
+
+    function appendMsg(role, text) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      div.textContent = text;
+      gMsgs.appendChild(div);
+      gMsgs.scrollTop = gMsgs.scrollHeight;
+    }
+
+    gForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const prompt = gInput.value.trim();
+      if (!prompt) return;
+      gInput.value = '';
+      appendMsg('user', prompt);
+
+      const apiKey = gKeyInput.value.trim();
+      if (!apiKey) {
+        appendMsg('ai', 'Chưa nhập Gemini API Key. Dán key vào ô phía trên để gọi trực tiếp Gemini AI; hiện tại bạn có thể quản lý máy vmos1/vmos2/vs1/vs2 và mở link ngay trên khung chính.');
+        return;
+      }
+
+      const thinking = document.createElement('div');
+      thinking.className = 'msg ai';
+      thinking.textContent = 'Gemini AI đang trả lời...';
+      gMsgs.appendChild(thinking);
+      gMsgs.scrollTop = gMsgs.scrollHeight;
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+          }
+        );
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.error?.message || 'Không có phản hồi.';
+        thinking.textContent = reply;
+      } catch (err) {
+        thinking.textContent = 'Lỗi kết nối Gemini AI: ' + err.message;
+      }
+    });
+
+    renderMachines();
+  </script>
+</body>
+</html>
